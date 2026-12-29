@@ -260,7 +260,7 @@
   }
 </style>
 </head>
-<body>
+<body class="locked">
 <div class="app">
 
   <header class="topbar">
@@ -275,7 +275,42 @@
     </div>
   </header>
 
-  <div class="progress-wrap">
+  <style>
+#entry,#cloud{background:white;border:1px solid var(--green-line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin:16px auto;color:var(--green-dark)}
+#entry{max-width:570px;padding:clamp(18px,4vw,36px);line-height:1.55}
+#entry p{margin:12px 0;color:var(--text-soft)}
+#entry button,#entry input{margin:6px 0;width:100%;justify-content:center;white-space:normal;overflow-wrap:anywhere}
+#entry input{padding:12px;border:1px solid var(--green-mid);border-radius:9px;font-size:16px}
+#entry #notice{color:var(--red)}
+#cloud{position:sticky;top:0;z-index:12;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
+html{scroll-padding-top:115px}#sync{flex:1;min-width:155px;font-size:14px}
+body.locked :is(.layout,.progress-wrap,.app-footer,#cloud),body:not(.locked) #entry,[hidden]{display:none!important}
+@media print{#cloud,#entry{display:none!important}}
+</style>
+<section id="entry">
+<h2 id="heading">Tu solicitud para Irlanda</h2>
+<div id="choices">
+<p>Puedes completar la solicitud en varios días. Guardaremos tus respuestas y documentos en Google Drive de My Language Quest mientras avanzas.</p>
+<button class="nav-btn btn-primary" id="start">Iniciar una nueva solicitud</button>
+<button class="nav-btn btn-secondary" id="resume">Continuar mi solicitud</button>
+</div>
+<form id="access" hidden>
+<label>Correo electrónico de la madre, padre o tutor
+<input id="mail" type="email" required autocomplete="email"></label>
+<p>Usa siempre el mismo correo para volver desde cualquier dispositivo. No necesitas una cuenta de Google.</p>
+<div id="challenge" hidden><label>Código de 6 cifras <input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+<p>Revisa también el correo no deseado. El código caduca en 10 minutos.</p></div>
+<button class="nav-btn btn-primary" id="proceed">Recibir código</button>
+<button type="button" class="nav-btn btn-secondary" id="again" hidden>Solicitar otro código</button>
+<button type="button" class="nav-btn btn-secondary" id="back">Volver</button>
+</form>
+<div id="savedList" hidden></div>
+<p role="alert" id="notice"></p>
+</section>
+<div id="cloud"><span id="sync" role="status">Borrador abierto</span>
+<button class="nav-btn btn-secondary" id="retrySave" hidden>Reintentar</button>
+<button class="nav-btn btn-primary" id="leave">Guardar y salir</button></div>
+<div class="progress-wrap">
     <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
     <div class="progress-label">
       <span id="progressText">Paso 1 de 1</span>
@@ -287,7 +322,7 @@
     <nav class="sidebar" id="sidebar"></nav>
 
     <main class="content">
-      <form id="mainForm" novalidate>
+      <form id="mainForm" autocomplete="off" novalidate>
         <div id="stepContainer"></div>
       </form>
       <div class="nav-buttons">
@@ -317,10 +352,10 @@
 <div class="overlay hidden" id="errorOverlay">
   <div class="overlay-card">
     <div class="emoji">⚠️</div>
-    <h2>No se pudo enviar</h2>
-    <p>Hubo un problema de conexión al enviar el formulario. Tus respuestas siguen aquí — puedes intentarlo de nuevo o guardar una copia en PDF mientras tanto.</p>
+    <h2>Envío sin confirmar</h2>
+    <p>El borrador se ha guardado. Vuelve a comprobar el envío antes de iniciar otra solicitud.</p>
     <button type="button" class="nav-btn btn-secondary" onclick="window.print()">🖨️ Guardar copia en PDF</button>
-    <button type="button" class="nav-btn btn-primary" id="btnRetry">Reintentar envío</button>
+    <button type="button" class="nav-btn btn-secondary" onclick="document.getElementById('errorOverlay').classList.add('hidden')">Volver a la solicitud</button><button type="button" class="nav-btn btn-primary" id="btnRetry">Comprobar envío</button>
   </div>
 </div>
 
@@ -350,21 +385,7 @@ function EO(v, es){ return {v, es}; }
 const PHONE_HINT = 'Incluye el código de país (ej. +34 600 000 000). / Include the country code (e.g. +34 600 000 000).';
 const PHONE_PLACEHOLDER = '+34 600 000 000';
 
-/* =========================================================
-   GOOGLE DRIVE SUBMISSION ENDPOINT
-   -----------------------------------------------------------
-   Paste here the "/exec" URL you get after deploying the
-   companion Google Apps Script as a Web App. Once this is set,
-   every submission is converted into a PDF and saved into the
-   configured Google Drive folder, named after the student
-   (first name + surname, no spaces).
-
-   Leave it as an empty string ('') while the Apps Script side
-   isn't deployed yet — submissions will still show the
-   confirmation screen locally, but nothing will be saved.
-   ========================================================= */
-const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZeT6Vw0XPeHtYIhXeEqVxlB5xL-ylsONqB4LWZd8h_GVN965dUkVwcH5fmzF70Z4yKQ/exec';
-
+const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXgfUGf0qRSyme6OUfQbQr6t1IQ8A00J4uicz6b-5c2JxbK873DF-tJlHZ-G1gAm7T/exec';
 const YN = [EO('No','No'), EO('Yes','Sí')];
 const NY = [EO('No','No'), EO('Yes','Sí')];
 const LEVELS4 = [EO('Poor','Bajo'), EO('Fair','Aceptable'), EO('Good','Bueno'), EO('Excellent','Excelente')];
@@ -744,7 +765,7 @@ function renderField(f){
     const ph = f.placeholder || (f.english ? 'Answer in English / Respuesta en inglés' : '');
     inner = `<textarea name="${f.id}" ${reqAttr} placeholder="${esc(ph)}" style="${f.big?'min-height:180px;':(f.small?'min-height:60px;':'')}"></textarea>`;
   } else if(f.type==='file'){
-    inner = `<input type="file" name="${f.id}" ${reqAttr} accept="image/*,.pdf"><div class="file-preview" data-preview-for="${f.id}"></div>`;
+    inner = `<input type="file" name="${f.id}" ${reqAttr} accept="image/png,image/jpeg,image/gif,.pdf"><small>JPG, PNG, GIF o PDF · 8 MB por archivo · 20 MB en total</small><div class="file-preview" data-preview-for="${f.id}"></div>`;
   } else if(f.type==='radio'){
     inner = `<div class="options" data-required-group="${f.required?f.id:''}" data-group-name="${f.id}">` +
       f.options.map((o,i)=>`<label class="opt"><input type="radio" name="${f.id}" value="${esc(o.v)}"><span>${esc(o.v)}${o.es?` <em class="opt-es">(${esc(o.es)})</em>`:''}</span></label>`).join('') +
@@ -880,13 +901,14 @@ function renderFilePreview(input){
   if(file.type && file.type.indexOf('image/')===0){
     const reader = new FileReader();
     reader.onload = () => {
+      if(input.files[0]!==file)return;
       box.innerHTML = `<div class="fp-img-wrap"><img src="${reader.result}" alt="${esc(file.name)}">${clearBtn}</div>`;
-      box.querySelector('.fp-remove').addEventListener('click', ()=>{ input.value=''; box.innerHTML=''; });
+      box.querySelector('.fp-remove').addEventListener('click', ()=>{ input.value=''; box.innerHTML=''; input.dispatchEvent(new Event('change',{bubbles:true})); });
     };
     reader.readAsDataURL(file);
   } else {
     box.innerHTML = `<div class="fp-chip"><span class="fp-icon">📄</span><span>${esc(file.name)}</span>${clearBtn}</div>`;
-    box.querySelector('.fp-remove').addEventListener('click', ()=>{ input.value=''; box.innerHTML=''; });
+    box.querySelector('.fp-remove').addEventListener('click', ()=>{ input.value=''; box.innerHTML=''; input.dispatchEvent(new Event('change',{bubbles:true})); });
   }
 }
 
@@ -936,7 +958,7 @@ function validateAllSteps(){
 /* ---------- navigation ---------- */
 function showStep(i){
   document.querySelectorAll('.step').forEach((el)=> el.classList.toggle('active', parseInt(el.dataset.step,10)===i));
-  currentStep = i;
+  currentStep = i; schedule(50);
   updateProgress();
   updateSidebar();
   document.getElementById('btnPrev').disabled = i===0;
@@ -1066,60 +1088,6 @@ function fileToBase64(fieldName){
   });
 }
 
-async function submitForm(){
-  const btn = document.getElementById('btnSubmit');
-  btn.disabled = true;
-  const oldText = btn.textContent;
-  btn.textContent = 'Enviando...';
-  try{
-    const val = name => { const el = document.querySelector(`[name="${CSS.escape(name)}"]`); return el ? el.value : ''; };
-
-    const photos = {};
-    for(const id of PHOTO_FIELD_IDS){
-      const encoded = await fileToBase64(id);
-      if(encoded) photos[id] = encoded;
-    }
-    const documents = {};
-    for(const id of DOCUMENT_FIELD_IDS){
-      const encoded = await fileToBase64(id);
-      if(encoded) documents[id] = encoded;
-    }
-
-    const payload = {
-      first_name: val('first_name'),
-      surname: val('surname'),
-      full_summary_text: buildFullSummaryText(),
-      photos,
-      documents,
-    };
-
-    if(GOOGLE_APPS_SCRIPT_URL){
-      /* Google Apps Script Web App: builds a PDF of the answers (with the
-         uploaded photos embedded) and saves it into the configured Google
-         Drive folder, named after the student. Photos/documents are sent as
-         base64 inside a JSON body — sending them as 'text/plain' (instead of
-         'application/json') avoids a CORS preflight request, which Apps
-         Script web apps don't handle. Apps Script also never returns CORS
-         headers on its response, so with the default 'cors' mode the browser
-         rejects the fetch outright even when Apps Script processed the
-         request fine — 'no-cors' avoids that false failure; we just can't
-         read the response back, so we treat "the request didn't throw" as
-         success. */
-      await fetch(GOOGLE_APPS_SCRIPT_URL, {
-        method:'POST',
-        mode:'no-cors',
-        headers: {'Content-Type':'text/plain;charset=utf-8'},
-        body: JSON.stringify(payload)
-      });
-    }
-    document.getElementById('successOverlay').classList.remove('hidden');
-  }catch(err){
-    document.getElementById('errorOverlay').classList.remove('hidden');
-  }finally{
-    btn.disabled = false;
-    btn.textContent = oldText;
-  }
-}
 
 /* ---------- init ---------- */
 document.addEventListener('DOMContentLoaded', ()=>{
@@ -1172,5 +1140,169 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 
 </script>
-</body>
+<script>
+const el=id=>document.getElementById(id);
+let email='',token='',draft,rev,starting,dirty=false,working=false,timer,queue,request,version=0;
+const changed=new Map();
+const errors={rate:'Espera un minuto antes de solicitar otro código. Si has llegado al límite, inténtalo en una hora.',code:'Código incorrecto o caducado. Puedes solicitar otro.',conflict:'Hay una versión más reciente. Copia tus últimos cambios antes de volver a abrir la solicitud.',size:'Reduce los archivos a 8 MB cada uno y 20 MB en total.',format:'Usa imágenes JPG o PNG, o archivos PDF.',pending:'Envío pendiente de verificación. No crees otra solicitud.',email:'Comprueba el correo electrónico.',setup:'Envío desactivado en esta versión de prueba.',limit:'Ya tienes ocho borradores. Continúa con uno de ellos.'};
+const problem=e=>errors[e.message]||'No se pudo confirmar la operación. Comprueba tu conexión e inténtalo de nuevo.';
+async function api(action,extra={}){
+ if(!GOOGLE_APPS_SCRIPT_URL)throw Error('setup');
+ const response=await fetch(GOOGLE_APPS_SCRIPT_URL,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(120000),headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,email,token,id:draft,rev,...extra})});
+ if(!response.ok)throw Error('network');
+ const r=await response.json();
+ if(r.ok!==true||!r.data)throw Error(r.error||'network');
+ return r.data;
+}
+function login(create){
+ starting=create;document.body.classList.add('locked');
+ el('heading').textContent=draft?'Vuelve a verificar tu correo':create?'Nueva solicitud':'Continuar mi solicitud';
+ el('choices').hidden=el('savedList').hidden=true;
+ el('access').hidden=false;el('mail').readOnly=!!draft;el('back').hidden=!!draft;
+ el('challenge').hidden=el('again').hidden=true;el('pin').value='';el('pin').required=false;
+ el('proceed').textContent='Recibir código';el('notice').textContent='';window.scrollTo(0,0);
+}
+el('start').onclick=()=>login(true);
+el('resume').onclick=()=>login(false);
+el('back').onclick=()=>location.reload();
+async function guard(fn){
+ if(el('entry').inert)return;
+ el('entry').inert=true;el('notice').textContent='Un momento…';
+ try{await fn();el('notice').textContent=''}catch(e){el('notice').textContent=problem(e)}
+ finally{el('entry').inert=false}
+}
+async function send(){
+ email=el('mail').value.trim().toLowerCase();await api('send');
+ el('mail').readOnly=true;el('challenge').hidden=el('again').hidden=false;
+ el('pin').value='';el('pin').required=true;el('proceed').textContent='Verificar y continuar';
+ setTimeout(()=>el('pin').focus(),0);
+}
+el('again').onclick=()=>guard(send);
+el('access').onsubmit=e=>{
+ e.preventDefault();guard(async()=>{
+  if(el('challenge').hidden)return send();
+  token=(await api('verify',{pin:el('pin').value})).token;
+  el('pin').value='';
+  if(draft){document.body.classList.remove('locked');if(dirty)schedule(0);else el('sync').textContent='Acceso renovado. Ya puedes continuar.';return}
+  const items=await api('list');
+  if(starting&&!items.length)return restore(await api('new'));
+  const box=el('savedList');box.replaceChildren();
+  el('heading').textContent=items.length?'Tus solicitudes':'No hay solicitudes con este correo';
+  function button(label,fn){
+   const b=document.createElement('button');b.textContent=label;b.className='nav-btn btn-secondary';
+   b.disabled=!fn;b.onclick=()=>guard(fn);box.append(b);
+  }
+  for(const item of items){
+   const detail=item.status==='sent'?'Enviada':item.status==='pending'?'Pendiente de verificación':'Paso '+(item.step+1);
+   button((item.name||item.id.slice(0,8))+' · '+detail+' · '+new Date(item.time).toLocaleString('es-ES'),item.status==='draft'?async()=>restore(await api('open',{id:item.id})):null);
+  }
+  button('Iniciar otra solicitud',async()=>restore(await api('new')));
+  button('Cerrar sesión',()=>location.reload());
+  el('access').hidden=true;box.hidden=false;
+ });
+};
+const controls=()=>Array.from(el('mainForm').querySelectorAll('input:not([type=file]),textarea,select'));
+const binary=x=>['radio','checkbox'].includes(x.type);
+function capture(){
+ const rows={};document.querySelectorAll('[data-table-body]').forEach(t=>rows[t.dataset.tableBody]=t.children.length);
+ const value=k=>el('mainForm').elements.namedItem(k).value;
+ return {schema:1,step:currentStep,rows,values:controls().map(x=>binary(x)?x.checked:x.value),name:value('student_full_name'),first_name:value('first_name'),surname:value('surname'),summary:buildFullSummaryText()};
+}
+function restore(d){
+ if(d.status!=='draft')throw Error('pending');
+ const s=d.state;
+ buildDOM();
+ if(s){
+  if(s.schema!==1)throw Error('schema');
+  document.querySelectorAll('[data-table-body]').forEach(t=>{
+   const k=t.dataset.tableBody;t.replaceChildren();
+   for(let i=0;i<Math.min(500,s.rows[k]);i++)addTableRow(k,true);
+  });
+  const all=controls();if(all.length!==s.values.length)throw Error('schema');
+  all.forEach((x,i)=>{if(binary(x))x.checked=s.values[i];else x.value=s.values[i]});
+  for(const [k,a] of Object.entries(d.files)){
+   const x=el('mainForm').elements.namedItem(k),dt=new DataTransfer();
+   dt.items.add(new File([Uint8Array.from(atob(a.base64),c=>c.charCodeAt(0))],a.name,{type:a.mimeType}));
+   x.files=dt.files;renderFilePreview(x);
+  }
+ }
+ updateConditions();updateChecklistLimits();document.body.classList.remove('locked');showStep(s?.step||0);
+ draft=d.id;rev=d.rev;el('sync').textContent='Borrador abierto · '+draft.slice(0,8);
+}
+function schedule(delay=1800){
+ if(!draft||working)return;
+ version++;dirty=true;clearTimeout(timer);el('sync').textContent='Cambios sin guardar…';
+ timer=setTimeout(()=>flush().catch(()=>{}),delay);
+}
+function flush(){
+ clearTimeout(timer);
+ if(queue)return queue;
+ queue=(async()=>{
+  while(dirty){
+   el('sync').textContent='Guardando…';
+   if(!request){
+    const v=version, state=capture(), changes={}, tracking=[...changed];
+    for(const [k] of tracking)changes[k]=await fileToBase64(k);
+    if(v!==version)continue;
+    request={v,tracking,body:{state,changes,op:crypto.randomUUID()}};
+   }
+   const result=await api('save',request.body);
+   if(result.rev!==rev+1)throw Error('network');
+   rev=result.rev;
+   for(const [k,n] of request.tracking)if(changed.get(k)===n)changed.delete(k);
+   dirty=version!==request.v;request=null;
+   el('retrySave').hidden=true;el('sync').textContent='Guardado · '+new Date().toLocaleTimeString('es-ES');
+  }
+ })().catch(e=>{
+  if(['size','format'].includes(e.message))request=null;
+  el('sync').textContent='Sin guardar. '+problem(e);el('retrySave').hidden=false;
+  if(e.message==='session')login(false);else if(!['size','format','conflict','pending','invalid'].includes(e.message)){clearTimeout(timer);timer=setTimeout(()=>{if(dirty&&!working&&navigator.onLine)flush().catch(()=>{})},15000)}throw e;
+ }).finally(()=>queue=null);
+ return queue;
+}
+el('retrySave').onclick=()=>flush().catch(()=>{});
+el('mainForm').addEventListener('input',()=>schedule());
+el('mainForm').addEventListener('change',e=>{
+ if(e.target.type==='file'){
+  const file=e.target.files[0];
+  const size=Array.from(el('mainForm').querySelectorAll('input[type=file]')).reduce((n,x)=>n+(x.files[0]?.size||0),0);
+  if(file&&(file.size>8000000||size>20000000||!file.size||!['image/png','image/jpeg','image/gif','application/pdf'].includes(file.type))){
+   alert('No hemos añadido este archivo. Elige un JPG, PNG, GIF o PDF de hasta 8 MB. El límite total es de 20 MB.');
+   e.target.value='';renderFilePreview(e.target);
+  }
+  changed.set(e.target.name,version+1);
+ }
+ schedule(e.target.type==='file'?0:900);
+});
+el('mainForm').addEventListener('click',e=>{if(e.target.closest('[data-add-row],.btn-remove-row'))schedule()});
+window.addEventListener('online',()=>{if(dirty)flush().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty&&!working)flush().catch(()=>{})});
+window.addEventListener('beforeunload',e=>{if(dirty||working){e.preventDefault();e.returnValue=''}});
+async function finish(submit){
+ if(working||!draft)return;
+ working=true;document.querySelector('.layout').inert=true;el('leave').disabled=true;
+ try{
+  await flush();
+  if(submit){
+   el('sync').textContent='Verificando el PDF y los documentos…';
+   const r=await api('submit');
+   if(r.receipt!==draft)throw Error('unconfirmed');
+   el('successOverlay').classList.remove('hidden');el('sync').textContent='Enviada';
+  }else{
+   await api('logout');document.body.classList.add('locked');
+   el('heading').textContent='Borrador guardado';
+   el('choices').hidden=false;el('access').hidden=el('savedList').hidden=true;
+   el('choices').querySelector('p').textContent='Aún no has enviado la solicitud. Para volver, abre este enlace en cualquier dispositivo, pulsa «Continuar mi solicitud» y usa el mismo correo.';
+   el('mail').value='';window.scrollTo(0,0);
+  }
+  token='';draft=null;buildDOM();changed.clear();
+ }catch(e){
+  if(e.message==='session')login(false);
+  else if(!dirty){el('sync').textContent=problem(e);if(submit)el('errorOverlay').classList.remove('hidden')}
+ }finally{working=false;document.querySelector('.layout').inert=false;el('leave').disabled=false}
+}
+el('leave').onclick=()=>finish(false);
+function submitForm(){return finish(true)}
+
+</script></body>
 </html>
